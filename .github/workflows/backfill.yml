@@ -1,0 +1,40 @@
+name: Backfill random days
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  backfill:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Create dated commits
+        run: |
+          git config user.name "${{ github.actor }}"
+          git config user.email "${{ github.actor_id }}+${{ github.actor }}@users.noreply.github.com"
+
+          d="2026-11-01"
+          end="2026-12-19"
+
+          while [ "$(date -d "$d" +%s)" -le "$(date -d "$end" +%s)" ]; do
+            # 40% of days are skipped completely
+            if [ $((RANDOM % 100)) -ge 40 ]; then
+              # active days get 3 to 12 commits
+              n=$((RANDOM % 10 + 3))
+              for i in $(seq 1 $n); do
+                h=$(printf "%02d" $((RANDOM % 12 + 8)))
+                m=$(printf "%02d" $((RANDOM % 60)))
+                echo "Update $d $h:$m #$i" >> log.txt
+                git add log.txt
+                GIT_AUTHOR_DATE="$d $h:$m:00" GIT_COMMITTER_DATE="$d $h:$m:00" \
+                  git commit -q -m "Update $d"
+              done
+            fi
+            d=$(date -I -d "$d + 1 day")
+          done
+
+          git push origin main
